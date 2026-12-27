@@ -46,7 +46,7 @@
 @for %%i in ("%APP_HOME%") do @set APP_HOME=%%~fi
 
 @REM Add default JVM options here. You can also use JAVA_OPTS and MAVEN_OPTS to pass JVM options to this script.
-@set DEFAULT_JVM_OPTS=""
+@set DEFAULT_JVM_OPTS=
 
 @REM Execute Maven.
 @if "%OS%"=="Windows_NT" (
@@ -77,6 +77,7 @@
 
 @REM Execute Maven Wrapper
 @set WRAPPER_DIR=%APP_HOME%
+@if "%WRAPPER_DIR:~-1%"=="\" set "WRAPPER_DIR=%WRAPPER_DIR:~0,-1%"
 
 @if not defined MAVEN_OPTS (
   @set MAVEN_OPTS=

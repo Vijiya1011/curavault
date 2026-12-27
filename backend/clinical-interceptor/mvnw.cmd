@@ -28,7 +28,7 @@
 
 @for %%i in ("%APP_HOME%") do @set APP_HOME=%%~fi
 
-@set DEFAULT_JVM_OPTS=""
+@set DEFAULT_JVM_OPTS=
 
 @if "%OS%"=="Windows_NT" (
   @set "JAVA_EXE=java.exe"
@@ -57,6 +57,7 @@
 @set CLASSPATH=%APP_HOME%\.mvn\wrapper\maven-wrapper.jar
 
 @set WRAPPER_DIR=%APP_HOME%
+@if "%WRAPPER_DIR:~-1%"=="\" set "WRAPPER_DIR=%WRAPPER_DIR:~0,-1%"
 
 @if not defined MAVEN_OPTS (
   @set MAVEN_OPTS=
