@@ -1,0 +1,169 @@
+#!/usr/bin/env sh
+# ----------------------------------------------------------------------------
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#    https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Maven2 Start Up Batch script
+#
+# Required ENV vars:
+# ------------------
+#   JAVA_HOME - location of a JDK home dir
+#
+# Optional ENV vars
+# -----------------
+#   MAVEN_OPTS - parameters passed to the Java VM when running Maven
+#     e.g. to debug Maven itself, use
+#       MAVEN_OPTS=-Xdebug -Xrunjdwp:transport=dt_socket,server=y,suspend=n,address=8000
+#   MAVEN_DEBUG - port for remote debugging
+#   MAVEN_SKIP_RC - flag to disable loading of mavenrc files
+# ----------------------------------------------------------------------------
+
+if [ -z "$MAVEN_SKIP_RC" ] ; then
+
+  if [ -f /usr/local/etc/mavenrc ] ; then
+    . /usr/local/etc/mavenrc
+  fi
+
+  if [ -f /etc/mavenrc ] ; then
+    . /etc/mavenrc
+  fi
+
+  if [ -f "$HOME/.mavenrc" ] ; then
+    . "$HOME/.mavenrc"
+  fi
+fi
+
+# OS specific support.  $var _must_ be set to either true or false.
+cygwin=false;
+darwin=false;
+mingw=false
+case "`uname`" in
+  CYGWIN*) cygwin=true ;;
+  MINGW*) mingw=true;;
+  Darwin*) darwin=true ;;
+esac
+
+# For Cygwin, ensure paths are in UNIX format before anything is touched.
+if $cygwin ; then
+  [ -n "$JAVA_HOME" ] && JAVA_HOME=`cygpath --unix "$JAVA_HOME"`
+  [ -n "$CLASSPATH" ] && CLASSPATH=`cygpath --path --unix "$CLASSPATH"`
+fi
+
+# For Darwin, use the Apple Java 6 stub if it exists
+if $darwin ; then
+
+  if [ -z "$JAVA_HOME" ] ; then
+    /usr/libexec/java_home -v 21 >/dev/null 2>&1 && JAVA_HOME=`/usr/libexec/java_home -v 21` || JAVA_HOME=/System/Library/Frameworks/JavaVM.framework/Versions/CurrentJDK/Home
+  fi
+
+fi
+
+if [ -z "$JAVA_HOME" ] ; then
+  javaExecutable="`which javac`"
+  if [ -n "$javaExecutable" ] && ! [ "`expr \"$javaExecutable\" : '\([^ ]*\)'`" = "no" ] ; then
+    # readlink(1) is not available as standard on Solaris 10.
+    readLink=`which readlink` || readLink=cat
+    if [ "`expr "$readLink" : '\([^ ]*\)'`" = "no" ] ; then
+      if $darwin ; then
+        javaHome="`dirname \"$javaExecutable\"`"
+        javaExecutable="`cd \"$javaHome\" && pwd -P`/javac"
+      else
+        javaExecutable="`readlink -f \"$javaExecutable\" 2>/dev/null`" || \
+          javaExecutable="`readlink \"$javaExecutable\" 2>/dev/null`" || \
+          javaExecutable="`realpath \"$javaExecutable\" 2>/dev/null`" || \
+          javaExecutable="`which javac`"
+      fi
+      if [ -z "$javaExecutable" ] ; then
+        echo "The JAVA_HOME environment variable is not defined" >&2
+        exit 1
+      fi
+      javaHome="`dirname \"$javaExecutable\"`"
+      javaExecutable="`cd \"$javaHome\" && pwd -P`/javac"
+    fi
+  fi
+fi
+
+if [ -z "$JAVACMD" ] ; then
+  if [ -n "$JAVA_HOME"  ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+      # IBM's JDK on AIX uses strange locations for the executables
+      JAVACMD="$JAVA_HOME/jre/sh/java"
+    else
+      JAVACMD="$JAVA_HOME/bin/java"
+    fi
+  else
+    JAVACMD="`which java`"
+  fi
+fi
+
+if [ ! -x "$JAVACMD" ] ; then
+  echo "Error: JAVA_HOME is not defined correctly." >&2
+  echo "  We cannot execute $JAVACMD" >&2
+  exit 1
+fi
+
+if [ -z "$JAVA_HOME" ] ; then
+  echo "Warning: JAVA_HOME environment variable is not set."
+fi
+
+CLASSWORLDS_LAUNCHER=org.apache.maven.cli.MavenCli
+# -----------------------------
+# Uncomment the following line if you experience problems launching Maven on
+# macOS due to `@rpath` issues. See https://issues.apache.org/jira/browse/MNG-6598
+# -----------------------------
+# export MAVEN_OPTS="$MAVEN_OPTS -Djava.library.path=/usr/local/lib"
+
+# combines all command line arguments, preserves quotes and escapes spaces
+WRAPPER_CMD=""
+WRAPPER_ORIG_IFS="$IFS"
+# the mechanism below should handle all possible quoting scenarios,
+# but it could struggle with some edge cases involving escaped quotes
+IFS=' '
+for a in "$@"; do
+  case "$a" in
+    \"*\")
+      ARG=`printf '%s\n' "$a" | sed "s/^\"\(.*\)\"$/\1/"`
+      WRAPPER_CMD="$WRAPPER_CMD \"$ARG\"" ;;
+    *)
+      ARG=`printf '%s\n' "$a" | sed "s/\"/\\\\\"/g"`
+      WRAPPER_CMD="$WRAPPER_CMD \"$ARG\"" ;;
+  esac
+done
+IFS="$WRAPPER_ORIG_IFS"
+
+# For Cygwin, switch paths to Windows format before running java.
+if $cygwin ; then
+  [ -n "$JAVA_HOME" ] && JAVA_HOME=`cygpath --path --windows "$JAVA_HOME"`
+  [ -n "$CLASSPATH" ] && CLASSPATH=`cygpath --path --windows "$CLASSPATH"`
+  [ -n "$MAVEN_HOME" ] && MAVEN_HOME=`cygpath --path --windows "$MAVEN_HOME"`
+fi
+
+# Provide a "standardized" way to retrieve the CLI args that will
+# work with both Windows and non-Windows executions.
+MAVEN_CMD_LINE_ARGS="$WRAPPER_CMD"
+export MAVEN_CMD_LINE_ARGS
+
+WRAPPER_LAUNCHER=org.apache.maven.wrapper.MavenWrapperMain
+
+exec "$JAVACMD" \
+  $MAVEN_OPTS \
+  $MAVEN_DEBUG_OPTS \
+  -classpath "$WRAPPER_DIR"/maven-wrapper.jar \
+  "-Dmaven.multiModuleProjectDirectory=$WRAPPER_DIR" \
+  ${WRAPPER_LAUNCHER} $MAVEN_CMD_LINE_ARGS
