@@ -25,9 +25,11 @@ export function useStompAlerts({ destination = '/topic/alerts', enabled = true }
     const client = new Client({
       brokerURL: import.meta.env.VITE_WS_URL || 'ws://localhost:8080/ws',
       reconnectDelay: 5000,
+      heartbeat: { outgoing: 10000, incoming: 10000 },
       connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
       onConnect: () => {
         setIsConnected(true)
+        queryClient.invalidateQueries({ queryKey: ['alerts'] })
         client.subscribe(destination, (message) => {
           try {
             const alert = JSON.parse(message.body)
@@ -37,6 +39,9 @@ export function useStompAlerts({ destination = '/topic/alerts', enabled = true }
             console.error('Failed to parse STOMP alert message:', err)
           }
         })
+      },
+      onWebSocketClose: () => {
+        setIsConnected(false)
       },
       onDisconnect: () => {
         setIsConnected(false)
@@ -60,5 +65,3 @@ export function useStompAlerts({ destination = '/topic/alerts', enabled = true }
 
   return { isConnected, pushMockAlert }
 }
-
-

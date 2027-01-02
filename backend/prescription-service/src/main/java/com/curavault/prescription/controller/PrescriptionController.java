@@ -7,6 +7,7 @@ import com.curavault.prescription.dto.PrescriptionResponse;
 import com.curavault.prescription.repository.PrescriptionRepository;
 import com.curavault.prescription.service.KafkaProducerService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,12 +45,26 @@ public class PrescriptionController {
         );
         prescriptionRepository.save(prescription);
 
-        kafkaProducerService.sendPrescriptionDrafted(new PrescriptionEvent(
-                request.patientId(),
-                request.drugName(),
-                "PENDING_CHECK",
-                Instant.now().toString()
-        ));
+        try {
+            kafkaProducerService.sendPrescriptionDrafted(new PrescriptionEvent(
+                    request.patientId(),
+                    request.drugName(),
+                    "PENDING_CHECK",
+                    Instant.now().toString()
+            ));
+        } catch (Exception e) {
+            prescription.setStatus("FAILED");
+            prescription.setReason("Kafka publish failed: " + e.getMessage());
+            prescriptionRepository.save(prescription);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new PrescriptionResponse(
+                            prescriptionId,
+                            request.patientId(),
+                            request.drugName(),
+                            "FAILED",
+                            prescription.getReason()
+                    ));
+        }
 
         return ResponseEntity.ok(new PrescriptionResponse(
                 prescriptionId,

@@ -9,6 +9,7 @@ const STATUS_CONFIG = {
   BLOCKED: { label: 'BLOCKED', color: 'bg-red-50 border-red-200 text-red-700', icon: AlertCircle },
   CLEARED: { label: 'CLEARED', color: 'bg-emerald-50 border-emerald-200 text-emerald-700', icon: CheckCircle2 },
   OVERRIDDEN: { label: 'OVERRIDDEN', color: 'bg-blue-50 border-blue-200 text-blue-700', icon: AlertTriangle },
+  FAILED: { label: 'FAILED', color: 'bg-red-50 border-red-200 text-red-700', icon: AlertCircle },
 }
 
 export default function DoctorPortalPage() {
@@ -22,6 +23,17 @@ export default function DoctorPortalPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    await submitPrescription()
+  }
+
+  const handleRetry = async () => {
+    if (submitting) return
+    if (!drug.trim()) return
+    setError(null)
+    await submitPrescription()
+  }
+
+  const submitPrescription = async () => {
     setError(null)
     setSubmitting(true)
 
@@ -60,8 +72,14 @@ export default function DoctorPortalPage() {
       setPrescriptionId(returnedId)
       setStatus(response.data.status || 'PENDING_CHECK')
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to submit prescription')
-      setStatus(null)
+      const serverStatus = err.response?.data?.status
+      if (serverStatus === 'FAILED') {
+        setStatus('FAILED')
+        setError(err.response?.data?.reason || 'Prescription could not be submitted. The clinical check service is temporarily unavailable.')
+      } else {
+        setError(err.response?.data?.message || err.message || 'Failed to submit prescription')
+        setStatus(null)
+      }
     } finally {
       setSubmitting(false)
     }
@@ -80,18 +98,19 @@ export default function DoctorPortalPage() {
       try {
         const res = await axiosClient.get(`/api/prescriptions/${prescriptionId}`)
         const newStatus = res.data.status
-        if (newStatus && newStatus !== 'PENDING_CHECK' && newStatus !== 'BLOCKED') {
+        if (newStatus && newStatus !== 'PENDING_CHECK') {
           setStatus(newStatus)
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
           }
         } else if (attempts >= maxAttempts) {
-          // Timeout: keep last known status
+          // Polling timed out while still pending/blocked: surface instead of freezing
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
           }
+          setError('Prescription check is taking longer than expected. Click Retry to resubmit.')
         }
       } catch (err) {
         console.error('Polling failed:', err)
@@ -100,6 +119,7 @@ export default function DoctorPortalPage() {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
           }
+          setError('Unable to reach the prescription service. Please check your connection and click Retry.')
         }
       }
     }, intervalMs)
@@ -112,7 +132,7 @@ export default function DoctorPortalPage() {
     }
   }, [prescriptionId, status])
 
-  const StatusIcon = status ? STATUS_CONFIG[status].icon : null
+  const StatusIcon = status ? (STATUS_CONFIG[status]?.icon || null) : null
 
   return (
     <div className="space-y-6">
@@ -262,16 +282,23 @@ export default function DoctorPortalPage() {
 
             {status && (
               <div
-                className={`mt-4 px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-medium ${STATUS_CONFIG[status].color}`}
+                className={`mt-4 px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-medium ${STATUS_CONFIG[status]?.color || 'bg-slate-100 border-slate-200 text-slate-700'}`}
               >
                 <StatusIcon className="h-4 w-4" />
-                Prescription {STATUS_CONFIG[status].label}
+                Prescription {STATUS_CONFIG[status]?.label || status}
               </div>
             )}
 
             {error && (
-              <div className="mt-4 px-4 py-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-medium">
+              <div className="mt-4 px-4 py-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-medium flex items-center gap-3">
                 {error}
+                <button
+                  onClick={handleRetry}
+                  disabled={submitting}
+                  className="ml-3 px-3 py-1 text-xs font-semibold bg-red-700 text-white rounded hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Retry
+                </button>
               </div>
             )}
           </div>
