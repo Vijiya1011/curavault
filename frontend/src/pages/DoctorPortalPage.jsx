@@ -91,21 +91,25 @@ export default function DoctorPortalPage() {
 
     const intervalMs = status === 'BLOCKED' ? 2000 : 1000
     let attempts = 0
-    const maxAttempts = status === 'BLOCKED' ? 30 : 15 // ~60s for BLOCKED, ~15s for PENDING_CHECK
+    const maxAttempts = 15 // only PENDING_CHECK times out (~15s)
 
     pollIntervalRef.current = setInterval(async () => {
       attempts += 1
       try {
         const res = await axiosClient.get(`/api/prescriptions/${prescriptionId}`)
         const newStatus = res.data.status
-        if (newStatus && newStatus !== 'PENDING_CHECK') {
+        // Always reflect a status change live (e.g. PENDING_CHECK -> BLOCKED)
+        if (newStatus && newStatus !== status) {
           setStatus(newStatus)
+        }
+        // Stop polling only on terminal statuses; keep polling every 2s while BLOCKED
+        if (newStatus === 'CLEARED' || newStatus === 'OVERRIDDEN' || newStatus === 'FAILED') {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
           }
-        } else if (attempts >= maxAttempts) {
-          // Polling timed out while still pending/blocked: surface instead of freezing
+        } else if (status === 'PENDING_CHECK' && attempts >= maxAttempts) {
+          // Timeout only if stuck on PENDING_CHECK
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
@@ -114,7 +118,7 @@ export default function DoctorPortalPage() {
         }
       } catch (err) {
         console.error('Polling failed:', err)
-        if (attempts >= maxAttempts) {
+        if (status === 'PENDING_CHECK' && attempts >= maxAttempts) {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
