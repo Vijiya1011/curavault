@@ -26,6 +26,7 @@ export default function PharmacistConsolePage() {
     queryFn: USE_MOCK
       ? () => MOCK_ALERTS
       : () => axiosClient.get('/api/alerts?status=OPEN').then((res) => res.data),
+    staleTime: Infinity,
   })
 
   const filteredAlerts = useMemo(() => {
@@ -53,27 +54,47 @@ export default function PharmacistConsolePage() {
     setOverrideModal(alert)
   }
 
-  const handleOverrideConfirm = ({ reason, notes }) => {
+  const handleOverrideConfirm = async ({ reason, notes }) => {
     if (!overrideModal) return
-    queryClient.setQueryData(['alerts'], (old = []) =>
-      old.filter((a) => a.id !== overrideModal.id)
-    )
-    queryClient.setQueryData(['audit'], (old = []) => [
-      {
-        id: `aud-${Date.now()}`,
-        patientId: overrideModal.patientId,
-        patientName: overrideModal.patientName,
-        action: 'PRESCRIPTION_OVERRIDDEN',
-        status: 'OVERRIDDEN',
-        actor: 'R. Patel (PHARMACIST)',
+
+    if (USE_MOCK) {
+      queryClient.setQueryData(['alerts'], (old = []) =>
+        old.filter((a) => a.id !== overrideModal.id)
+      )
+      queryClient.setQueryData(['audit'], (old = []) => [
+        {
+          id: `aud-${Date.now()}`,
+          patientId: overrideModal.patientId,
+          patientName: overrideModal.patientName,
+          action: 'PRESCRIPTION_OVERRIDDEN',
+          status: 'OVERRIDDEN',
+          actor: 'R. Patel (PHARMACIST)',
+          reason,
+          notes,
+          timestamp: new Date().toISOString(),
+        },
+        ...(old || []),
+      ])
+      clearUnread()
+      setOverrideModal(null)
+      return
+    }
+
+    try {
+      await axiosClient.post(`/api/alerts/${overrideModal.id}/override`, {
         reason,
         notes,
-        timestamp: new Date().toISOString(),
-      },
-      ...(old || []),
-    ])
-    clearUnread()
-    setOverrideModal(null)
+      })
+      queryClient.setQueryData(['alerts'], (old = []) =>
+        old.filter((a) => a.id !== overrideModal.id)
+      )
+      queryClient.invalidateQueries({ queryKey: ['audit'] })
+      clearUnread()
+      setOverrideModal(null)
+    } catch (err) {
+      console.error('Override failed:', err)
+      alert('Failed to submit override: ' + (err.message || 'Unknown error'))
+    }
   }
 
   const handleOverrideCancel = () => {

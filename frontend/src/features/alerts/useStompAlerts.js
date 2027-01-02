@@ -60,3 +60,5 @@ export function useStompAlerts({ destination = '/topic/alerts', enabled = true }
 
   return { isConnected, pushMockAlert }
 }
+
+

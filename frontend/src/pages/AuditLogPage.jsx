@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { MOCK_AUDIT_LOG } from '../api/mockData'
 import { CheckCircle2, XCircle, Clock } from 'lucide-react'
+import axiosClient, { USE_MOCK } from '../api/axiosClient'
+import { useState, useEffect } from 'react'
 
 const STATUS_CONFIG = {
   OVERRIDDEN: { label: 'OVERRIDDEN', color: 'bg-red-50 border-red-200 text-red-700', icon: XCircle },
@@ -9,6 +11,55 @@ const STATUS_CONFIG = {
 }
 
 export default function AuditLogPage() {
+  const [entries, setEntries] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (USE_MOCK) {
+      setEntries(MOCK_AUDIT_LOG)
+      setLoading(false)
+      return
+    }
+
+    axiosClient
+      .get('/api/audit')
+      .then((res) => {
+        setEntries(res.data || [])
+        setLoading(false)
+      })
+      .catch((err) => {
+        console.error('Failed to load audit log:', err)
+        setEntries([])
+        setLoading(false)
+      })
+  }, [])
+
+  const displayEntries = USE_MOCK ? MOCK_AUDIT_LOG : entries
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">Audit Log</h2>
+            <p className="text-sm text-slate-500">
+              Historical record of prescription overrides and alert clearances
+            </p>
+          </div>
+          <Link
+            to="/login"
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-100 transition-colors"
+          >
+            <Clock className="h-4 w-4" /> Back to Login
+          </Link>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
+          <p className="text-sm text-slate-500">Loading audit log...</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -55,14 +106,14 @@ export default function AuditLogPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {MOCK_AUDIT_LOG.length === 0 ? (
+              {displayEntries.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center">
                     <p className="text-sm text-slate-500">No audit entries found.</p>
                   </td>
                 </tr>
               ) : (
-                MOCK_AUDIT_LOG.map((entry) => {
+                displayEntries.map((entry) => {
                   const config = STATUS_CONFIG[entry.status] || { label: entry.status, color: 'bg-slate-50 text-slate-600', icon: Clock }
                   const Icon = config.icon
                   return (

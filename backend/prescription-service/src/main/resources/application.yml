@@ -2,7 +2,7 @@ spring:
   application:
     name: prescription-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/curavault
+    url: jdbc:postgresql://localhost:5433/curavault
     username: postgres
     password: curavault_dev
     driver-class-name: org.postgresql.Driver
@@ -18,6 +18,9 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     properties:
       spring.json.trusted.packages: "*"
 

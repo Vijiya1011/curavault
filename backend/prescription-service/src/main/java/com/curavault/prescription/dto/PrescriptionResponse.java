@@ -4,5 +4,6 @@ public record PrescriptionResponse(
         String id,
         String patientId,
         String drugName,
-        String status
+        String status,
+        String reason
 ) {}

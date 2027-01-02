@@ -1,34 +1,118 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { MOCK_PATIENTS } from '../api/mockData'
-import { Stethoscope, Microscope, Activity, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
+import axiosClient, { USE_MOCK } from '../api/axiosClient'
+import { Stethoscope, Microscope, Activity, AlertCircle, CheckCircle2, Clock, AlertTriangle } from 'lucide-react'
 import { ClipboardList } from 'lucide-react'
 
 const STATUS_CONFIG = {
-  PENDING_CHECK: { label: 'PENDING_CHECK', color: 'bg-amber-50 border-amber-200 text-amber-700' },
-  BLOCKED: { label: 'BLOCKED', color: 'bg-red-50 border-red-200 text-red-700' },
-  CLEARED: { label: 'CLEARED', color: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+  PENDING_CHECK: { label: 'PENDING_CHECK', color: 'bg-amber-50 border-amber-200 text-amber-700', icon: Clock },
+  BLOCKED: { label: 'BLOCKED', color: 'bg-red-50 border-red-200 text-red-700', icon: AlertCircle },
+  CLEARED: { label: 'CLEARED', color: 'bg-emerald-50 border-emerald-200 text-emerald-700', icon: CheckCircle2 },
+  OVERRIDDEN: { label: 'OVERRIDDEN', color: 'bg-blue-50 border-blue-200 text-blue-700', icon: AlertTriangle },
 }
 
 export default function DoctorPortalPage() {
   const [selectedPatient, setSelectedPatient] = useState(MOCK_PATIENTS[0])
   const [drug, setDrug] = useState('')
   const [status, setStatus] = useState(null)
+  const [error, setError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [prescriptionId, setPrescriptionId] = useState(null)
+  const pollIntervalRef = useRef(null)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    setStatus('PENDING_CHECK')
+    setError(null)
+    setSubmitting(true)
 
-    const isBlocked =
-      selectedPatient.id === 'pat-101' &&
-      (drug.toLowerCase().includes('ibuprofen') ||
-        selectedPatient.recentLabs.some(
-          (lab) => lab.name.toLowerCase().includes('potassium') && lab.status === 'HIGH'
-        ))
+    // Clear any existing poll interval
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current)
+      pollIntervalRef.current = null
+    }
+    setPrescriptionId(null)
 
-    setTimeout(() => {
-      setStatus(isBlocked ? 'BLOCKED' : 'CLEARED')
-    }, 800)
+    try {
+      if (USE_MOCK) {
+        setStatus('PENDING_CHECK')
+
+        const isBlocked =
+          selectedPatient.id === 'pat-101' &&
+          (drug.toLowerCase().includes('ibuprofen') ||
+            selectedPatient.recentLabs.some(
+              (lab) => lab.name.toLowerCase().includes('potassium') && lab.status === 'HIGH'
+            ))
+
+        setTimeout(() => {
+          setStatus(isBlocked ? 'BLOCKED' : 'CLEARED')
+          setSubmitting(false)
+        }, 800)
+        return
+      }
+
+      // Real backend pipeline: POST /api/prescriptions
+      setStatus('PENDING_CHECK')
+      const response = await axiosClient.post('/api/prescriptions', {
+        patientId: selectedPatient.id,
+        drugName: drug.trim(),
+      })
+      const returnedId = response.data.id
+      setPrescriptionId(returnedId)
+      setStatus(response.data.status || 'PENDING_CHECK')
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to submit prescription')
+      setStatus(null)
+    } finally {
+      setSubmitting(false)
+    }
   }
+
+  // Poll GET /api/prescriptions/{id} until status leaves PENDING_CHECK or BLOCKED
+  useEffect(() => {
+    if (!prescriptionId || (status !== 'PENDING_CHECK' && status !== 'BLOCKED')) return
+
+    const intervalMs = status === 'BLOCKED' ? 2000 : 1000
+    let attempts = 0
+    const maxAttempts = status === 'BLOCKED' ? 30 : 15 // ~60s for BLOCKED, ~15s for PENDING_CHECK
+
+    pollIntervalRef.current = setInterval(async () => {
+      attempts += 1
+      try {
+        const res = await axiosClient.get(`/api/prescriptions/${prescriptionId}`)
+        const newStatus = res.data.status
+        if (newStatus && newStatus !== 'PENDING_CHECK' && newStatus !== 'BLOCKED') {
+          setStatus(newStatus)
+          if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current)
+            pollIntervalRef.current = null
+          }
+        } else if (attempts >= maxAttempts) {
+          // Timeout: keep last known status
+          if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current)
+            pollIntervalRef.current = null
+          }
+        }
+      } catch (err) {
+        console.error('Polling failed:', err)
+        if (attempts >= maxAttempts) {
+          if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current)
+            pollIntervalRef.current = null
+          }
+        }
+      }
+    }, intervalMs)
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current)
+        pollIntervalRef.current = null
+      }
+    }
+  }, [prescriptionId, status])
+
+  const StatusIcon = status ? STATUS_CONFIG[status].icon : null
 
   return (
     <div className="space-y-6">
@@ -169,10 +253,10 @@ export default function DoctorPortalPage() {
               <button
                 type="submit"
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={!drug.trim()}
+                disabled={!drug.trim() || submitting}
               >
                 <Clock className="h-4 w-4" />
-                Run Interaction Check
+                {submitting ? 'Submitting...' : 'Run Interaction Check'}
               </button>
             </form>
 
@@ -180,12 +264,14 @@ export default function DoctorPortalPage() {
               <div
                 className={`mt-4 px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-medium ${STATUS_CONFIG[status].color}`}
               >
-                {status === 'BLOCKED' ? (
-                  <AlertCircle className="h-4 w-4" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
+                <StatusIcon className="h-4 w-4" />
                 Prescription {STATUS_CONFIG[status].label}
+              </div>
+            )}
+
+            {error && (
+              <div className="mt-4 px-4 py-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-medium">
+                {error}
               </div>
             )}
           </div>
